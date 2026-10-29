@@ -1,0 +1,33 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    environment:
+      APP_ENV: production
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the root .env file}
+      DATABASE_URL: sqlite:////data/truthlens.db
+      CORS_ORIGINS: ${CORS_ORIGINS-}
+      SEARCH_PROVIDER: ${SEARCH_PROVIDER:-google_news}
+      SERPER_API_KEY: ${SERPER_API_KEY-}
+      GOOGLE_CSE_KEY: ${GOOGLE_CSE_KEY-}
+      GOOGLE_CSE_CX: ${GOOGLE_CSE_CX-}
+    volumes:
+      - truthlens-data:/data
+    restart: unless-stopped
+    init: true
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL-}
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+
+volumes:
+  truthlens-data:

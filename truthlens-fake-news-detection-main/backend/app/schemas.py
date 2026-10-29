@@ -12,6 +12,10 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
 
+class UserProfile(BaseModel):
+    id: int
+    email: EmailStr
+
 class AnalyzeRequest(BaseModel):
     title: str = Field(default="", max_length=500)
     article_text: str = Field(default="", max_length=50000)

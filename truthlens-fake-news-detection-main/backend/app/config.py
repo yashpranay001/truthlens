@@ -1,8 +1,10 @@
+from typing import Literal
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
+    app_env: Literal["development", "production"] = "development"
     secret_key: str = "dev-only-change-me"
-    create_demo_user: bool = True
     database_url: str = "sqlite:///./truthlens.db"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     # --- online verification (Google) ---
@@ -17,5 +19,11 @@ class Settings(BaseSettings):
     model_path: str = "model/news_classifier.joblib"
     vectorizer_path: str = "model/tfidf_vectorizer.joblib"
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @model_validator(mode="after")
+    def validate_production_secret(self):
+        if self.app_env == "production" and len(self.secret_key) < 32:
+            raise ValueError("SECRET_KEY must be at least 32 characters in production")
+        return self
 
 settings = Settings()

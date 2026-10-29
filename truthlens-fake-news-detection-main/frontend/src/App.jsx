@@ -7,25 +7,35 @@ import api from "./api";
 
 function Auth({ onAuth }) {
   const [login, setLogin] = useState(true);
-  const [email, setEmail] = useState("demo@truthlens.com");
-  const [password, setPassword] = useState("Demo@123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const submit = async (e) => {
-    e.preventDefault(); setError("");
+    e.preventDefault();
+    setError("");
+    setSubmitting(true);
     try {
-      const { data } = await api.post(login ? "/api/auth/login" : "/api/auth/register", {email,password});
+      const { data } = await api.post(login ? "/api/auth/login" : "/api/auth/register", {
+        email: email.trim(),
+        password,
+      });
       localStorage.setItem("truthlens_token", data.access_token);
       onAuth();
     } catch (err) {
-  const detail = err.response?.data?.detail;
-  if (Array.isArray(detail)) {
-    setError(detail.map(item => item.msg).join(", "));
-  } else if (typeof detail === "object" && detail !== null) {
-    setError(detail.msg || "Invalid request");
-  } else {
-    setError(detail || "Unable to continue");
-  }
-}
+      const detail = err.response?.data?.detail;
+      if (Array.isArray(detail)) {
+        setError(detail.map(item => item.msg).join(", "));
+      } else if (typeof detail === "object" && detail !== null) {
+        setError(detail.msg || "Invalid request");
+      } else if (detail) {
+        setError(detail);
+      } else {
+        setError("Cannot reach the server. Please try again.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
   return <div className="min-h-screen grid-bg flex items-center justify-center p-6">
     <div className="w-full max-w-md glass rounded-3xl p-8 shadow-2xl">
@@ -34,17 +44,17 @@ function Auth({ onAuth }) {
         <div><h1 className="text-2xl font-bold">TruthLens</h1><p className="text-slate-400 text-sm">AI-powered news analysis</p></div>
       </div>
       <h2 className="text-xl font-semibold mb-2">{login ? "Welcome back" : "Create account"}</h2>
-      <p className="text-slate-400 text-sm mb-6">Analyze articles with your NLP classifier.</p>
+      <p className="text-slate-400 text-sm mb-6">{login ? "Sign in to continue analyzing news." : "Create your account to start analyzing news."}</p>
       <form onSubmit={submit} className="space-y-4">
-        <input value={email} onChange={e=>setEmail(e.target.value)} type="email" placeholder="Email" className="w-full rounded-xl bg-slate-950/70 border border-slate-700 p-3 outline-none focus:border-indigo-400" />
-        <input value={password} onChange={e=>setPassword(e.target.value)} type="password" placeholder="Password" className="w-full rounded-xl bg-slate-950/70 border border-slate-700 p-3 outline-none focus:border-indigo-400" />
+        <input value={email} onChange={e=>setEmail(e.target.value)} type="email" autoComplete="email" maxLength={255} required placeholder="Email" className="w-full rounded-xl bg-slate-950/70 border border-slate-700 p-3 outline-none focus:border-indigo-400" />
+        <input value={password} onChange={e=>setPassword(e.target.value)} type="password" autoComplete={login ? "current-password" : "new-password"} minLength={login ? undefined : 6} maxLength={128} required placeholder={login ? "Password" : "Password (at least 6 characters)"} className="w-full rounded-xl bg-slate-950/70 border border-slate-700 p-3 outline-none focus:border-indigo-400" />
         {error && <p className="text-red-300 text-sm">{error}</p>}
-        <button className="w-full rounded-xl bg-indigo-500 hover:bg-indigo-400 py-3 font-semibold transition">{login ? "Sign in" : "Register"}</button>
+        <button disabled={submitting} className="w-full rounded-xl bg-indigo-500 hover:bg-indigo-400 disabled:opacity-60 py-3 font-semibold transition">{submitting ? "Please wait..." : login ? "Sign in" : "Create account"}</button>
       </form>
-      <button onClick={()=>setLogin(!login)} className="w-full mt-4 text-sm text-indigo-300 hover:text-indigo-200">
+      <button type="button" onClick={()=>{setLogin(!login);setError("");}} className="w-full mt-4 text-sm text-indigo-300 hover:text-indigo-200">
         {login ? "Need an account? Register" : "Already have an account? Sign in"}
       </button>
-      <p className="mt-6 text-xs text-slate-500 text-center">Demo: demo@truthlens.com / Demo@123</p>
+      <p className="mt-6 text-xs text-slate-500 text-center">Your account and analysis history are private to you.</p>
     </div>
   </div>
 }
@@ -57,11 +67,24 @@ function App() {
 }
 
 function Shell({page,setPage,logout}) {
+  const [account, setAccount] = useState(null);
+  const [accountError, setAccountError] = useState(false);
   const nav = [
     ["analyze","Analyze",Search],
     ["dashboard","Dashboard",LayoutDashboard],
     ["history","History",History],
   ];
+  useEffect(() => {
+    let active = true;
+    api.get("/api/auth/me")
+      .then(({data}) => {
+        if (active) setAccount(data);
+      })
+      .catch(() => {
+        if (active) setAccountError(true);
+      });
+    return () => { active = false; };
+  }, []);
   return <div className="min-h-screen bg-[#070b16] grid-bg">
     <header className="sticky top-0 z-20 border-b border-slate-800/70 bg-[#070b16]/85 backdrop-blur-xl">
       <div className="max-w-7xl mx-auto px-5 py-4 flex items-center justify-between">
@@ -71,6 +94,9 @@ function Shell({page,setPage,logout}) {
         </button>
         <div className="flex items-center gap-2">
           {nav.map(([id,label,Icon])=><button key={id} onClick={()=>setPage(id)} className={`hidden sm:flex items-center gap-2 px-3 py-2 rounded-xl text-sm ${page===id?"bg-slate-800 text-white":"text-slate-400 hover:text-white"}`}><Icon size={16}/>{label}</button>)}
+          <span title={account?.email} className="hidden max-w-48 truncate text-sm text-slate-400 md:block">
+            {account?.email || (accountError ? "Account unavailable" : "Loading account…")}
+          </span>
           <button onClick={logout} className="p-2 text-slate-400 hover:text-red-300"><LogOut size={18}/></button>
         </div>
       </div>
@@ -214,15 +240,27 @@ function VerificationCard({v}) {
 }
 
 function Dashboard(){
-  const [stats,setStats]=useState({total:0,fake:0,genuine:0,unverified:0});
-  useEffect(()=>{api.get("/api/stats").then(r=>setStats(r.data)).catch(()=>{});},[]);
+  const [stats,setStats]=useState(null);
+  const [error,setError]=useState(false);
+  const [refreshKey,setRefreshKey]=useState(0);
+  useEffect(()=>{
+    let active = true;
+    api.get("/api/stats")
+      .then(r=>{if(active)setStats(r.data);})
+      .catch(()=>{if(active)setError(true);});
+    return ()=>{active=false;};
+  },[refreshKey]);
   return <div>
     <h1 className="text-3xl font-bold">Dashboard</h1><p className="text-slate-400 mt-1">Your news analysis overview.</p>
+    {error && <div role="alert" className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-200">
+      <span>Could not load your dashboard.</span>
+      <button onClick={()=>{setError(false);setRefreshKey(key=>key+1);}} className="underline hover:text-white">Try again</button>
+    </div>}
     <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-5 mt-7">
-      <Stat icon={BarChart3} label="Total Analyses" value={stats.total}/>
-      <Stat icon={AlertTriangle} label="Likely Fake" value={stats.fake}/>
-      <Stat icon={CheckCircle2} label="Likely Genuine" value={stats.genuine}/>
-      <Stat icon={HelpCircle} label="Unverified" value={stats.unverified}/>
+      <Stat icon={BarChart3} label="Total Analyses" value={stats?.total ?? "—"}/>
+      <Stat icon={AlertTriangle} label="Likely Fake" value={stats?.fake ?? "—"}/>
+      <Stat icon={CheckCircle2} label="Likely Genuine" value={stats?.genuine ?? "—"}/>
+      <Stat icon={HelpCircle} label="Unverified" value={stats?.unverified ?? "—"}/>
     </div>
     <div className="glass rounded-3xl p-7 mt-6">
       <h2 className="font-semibold">How the system works</h2>
@@ -236,10 +274,25 @@ function Stat({icon:Icon,label,value}){return <div className="glass rounded-3xl 
 
 function HistoryPage(){
   const [rows,setRows]=useState([]);
-  useEffect(()=>{api.get("/api/history").then(r=>setRows(r.data)).catch(()=>{});},[]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState(false);
+  const [refreshKey,setRefreshKey]=useState(0);
+  useEffect(()=>{
+    let active = true;
+    setLoading(true);
+    setError(false);
+    api.get("/api/history")
+      .then(r=>{if(active)setRows(r.data);})
+      .catch(()=>{if(active)setError(true);})
+      .finally(()=>{if(active)setLoading(false);});
+    return ()=>{active=false;};
+  },[refreshKey]);
   return <div><h1 className="text-3xl font-bold">Analysis History</h1><p className="text-slate-400 mt-1">Your previous classifications.</p>
     <div className="glass rounded-3xl mt-7 overflow-hidden">
-      {rows.length===0?<div className="p-10 text-center text-slate-500"><Newspaper className="mx-auto mb-3" size={28}/>No analyses yet.</div>:
+      {error?<div role="alert" className="p-10 text-center text-red-200">
+        <p>Could not load your analysis history.</p>
+        <button onClick={()=>setRefreshKey(key=>key+1)} className="mt-3 text-indigo-300 underline hover:text-indigo-200">Try again</button>
+      </div>:loading?<div className="p-10 text-center text-slate-500">Loading your history…</div>:rows.length===0?<div className="p-10 text-center text-slate-500"><Newspaper className="mx-auto mb-3" size={28}/>No analyses yet.</div>:
       <div className="divide-y divide-slate-800">{rows.map(r=><div key={r.id} className="p-5 flex flex-col md:flex-row md:items-center gap-3 justify-between"><div><p className="font-medium">{r.title||"Untitled article"}</p><p className="text-xs text-slate-500 mt-1">{r.word_count} words</p></div><div className="flex items-center gap-4"><span className={r.prediction==="Likely Fake"?"text-red-300":r.prediction==="Unverified"?"text-amber-300":"text-emerald-300"}>{r.prediction}</span><span className="text-slate-400 text-sm">{r.confidence}%</span></div></div>)}</div>}
     </div>
   </div>

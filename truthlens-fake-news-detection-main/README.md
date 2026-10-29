@@ -44,16 +44,21 @@ npm run dev
 
 Frontend: http://localhost:5173
 
-The frontend expects the backend at `http://127.0.0.1:8000` (override with `VITE_API_URL` in `frontend/.env`). CORS allows `localhost` and `127.0.0.1` on any port.
+The Vite development server listens on all network interfaces and proxies
+`/api` requests to the local backend at `http://127.0.0.1:8000`. To share the
+app using VS Code port forwarding, start both services as above and forward
+port `5173`; only the frontend port needs to be shared. Leave
+`VITE_API_URL` unset (or empty) so browser requests use the same forwarded
+origin and Vite sends them to the backend. Do not set it to `127.0.0.1` for a
+forwarded browser: that address refers to the visitor's own device.
 
-## Demo account
+## Accounts
 
-The first run automatically creates:
-
-- Email: demo@truthlens.com
-- Password: Demo@123
-
-You can also register a new account.
+There is no shared demo account. Choose **Need an account? Register** on the
+login screen to create an account with your email and a password of at least
+six characters. Registration signs you in automatically. Your analyses and
+history are associated with your account; sign in with the same email and
+password to access them later.
 
 ## Google verification (new)
 
@@ -101,6 +106,32 @@ The prediction is a machine-learning classification result, not a guarantee that
 
 ## Production deployment overview
 
+### Production Docker Compose
+
+This runs a production-built React app behind Nginx, which forwards API requests
+to FastAPI on the private Compose network. Only the frontend port is exposed.
+SQLite data is stored in a named volume and survives container restarts.
+
+1. Copy `production.env.example` to `.env`.
+2. Replace `SECRET_KEY` with a unique random secret of at least 32 characters.
+   Generate one with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+   The backend refuses to start in production if the secret is too short.
+3. Build and start the services:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml up --build -d
+   ```
+
+4. Open `http://localhost:8080` (or the `FRONTEND_PORT` configured in `.env`).
+   The frontend, login, signup, and API all use the same origin; the browser
+   does not need direct access to the backend port.
+5. Check service health with
+   `docker compose -f docker-compose.prod.yml ps`.
+
+The included SQLite volume is intended for a single backend instance. Back up
+the volume and use a managed database before scaling to multiple instances.
+For public internet access, put the site behind HTTPS and keep `.env` private.
+
 ### Backend
 Build using the included Dockerfile. Set:
 
@@ -125,9 +156,9 @@ Deploy the `frontend/dist` output to Vercel or another static host.
 
 ### Recommended Render + Vercel deployment
 
-The included Docker Compose setup is for local development only: it runs the Vite
-development server and uses local URLs. Deploy the API and frontend as separate
-services for a public site.
+The root `docker-compose.yml` is for local development; the separate
+`docker-compose.prod.yml` is the production Docker setup. For managed hosting,
+deploy the API and frontend as separate services.
 
 #### Backend on Render
 
@@ -138,7 +169,6 @@ services for a public site.
    | Environment variable | Value |
    |---|---|
    | `SECRET_KEY` | A unique, long random secret |
-   | `CREATE_DEMO_USER` | `false` |
    | `DATABASE_URL` | `sqlite:////var/data/truthlens.db` |
    | `CORS_ORIGINS` | `https://YOUR-FRONTEND-DOMAIN.vercel.app` |
    | `SEARCH_PROVIDER` | `google_news` |
@@ -149,9 +179,10 @@ services for a public site.
 4. Verify `https://YOUR-BACKEND-DOMAIN/health` and
    `https://YOUR-BACKEND-DOMAIN/docs`.
 
-Set `CREATE_DEMO_USER=false` on public deployments to prevent creation of the
-built-in `demo@truthlens.com` / `Demo@123` account. It remains enabled by default
-for local development.
+Account registration is enabled through the app's sign-up screen. For a public
+deployment, set a unique `SECRET_KEY`, configure `CORS_ORIGINS` for your
+frontend's exact origin, and use persistent storage for the database so account
+credentials and analysis history survive restarts.
 
 #### Frontend on Vercel
 

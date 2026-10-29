@@ -1,11 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import User
-from ..schemas import RegisterRequest, LoginRequest, TokenResponse
-from ..auth import hash_password, verify_password, create_token
+from ..schemas import RegisterRequest, LoginRequest, TokenResponse, UserProfile
+from ..auth import get_current_user, hash_password, verify_password, create_token
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+
+@router.get("/me", response_model=UserProfile)
+def current_account(user: User = Depends(get_current_user)):
+    return user
 
 @router.post("/register", response_model=TokenResponse)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
@@ -14,7 +19,11 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         raise HTTPException(409, "Email already registered")
     user = User(email=email, password_hash=hash_password(payload.password))
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Email already registered")
     db.refresh(user)
     return {"access_token": create_token(user.id), "token_type": "bearer"}
 
