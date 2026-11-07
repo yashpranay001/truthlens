@@ -1,9 +1,10 @@
 fastapi==0.116.1
 uvicorn[standard]==0.35.0
+gunicorn==23.0.0
 sqlalchemy==2.0.43
 pydantic==2.11.7
 pydantic-settings==2.10.1
-email-validator
+email-validator==2.2.0
 python-jose[cryptography]==3.5.0
 passlib[bcrypt]==1.7.4
 bcrypt==4.3.0
@@ -12,3 +13,4 @@ scikit-learn==1.7.1
 pandas==2.3.2
 numpy==2.3.2
 joblib==1.5.2
+httpx==0.28.1

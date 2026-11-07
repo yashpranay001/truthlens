@@ -4,10 +4,17 @@ services:
     ports:
       - "8000:8000"
     environment:
-      SECRET_KEY: change-this-in-production
+      APP_ENV: development
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-truthlens-local-development-32chars}
       DATABASE_URL: sqlite:///./truthlens.db
       CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
-      SEARCH_PROVIDER: google_news
+      GEMINI_API_KEY: ${GEMINI_API_KEY-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY-}
+      SEARCH_PROVIDER: ${SEARCH_PROVIDER:-google_news}
+      SERPER_API_KEY: ${SERPER_API_KEY-}
+    volumes:
+      - ./backend/truthlens.db:/app/truthlens.db
+
   frontend:
     image: node:22-alpine
     working_dir: /frontend

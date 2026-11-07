@@ -122,8 +122,10 @@ def _serper(query: str) -> list[dict]:
 
 
 def _google_cse(query: str) -> list[dict]:
+    key = settings.effective_cse_key
+    cx = settings.effective_cse_cx
     url = "https://www.googleapis.com/customsearch/v1?" + urllib.parse.urlencode(
-        {"key": settings.google_cse_key, "cx": settings.google_cse_cx, "q": query, "num": 10}
+        {"key": key, "cx": cx, "q": query, "num": 10}
     )
     data = json.loads(_get(url))
     return [{
@@ -139,7 +141,7 @@ def _search(query: str) -> list[dict]:
     provider = settings.search_provider.lower()
     if provider == "serper" and settings.serper_api_key:
         return _serper(query)
-    if provider == "google_cse" and settings.google_cse_key and settings.google_cse_cx:
+    if (provider == "google_cse" or (settings.effective_cse_key and settings.effective_cse_cx)) and settings.effective_cse_key and settings.effective_cse_cx:
         return _google_cse(query)
     return _google_news_rss(query)
 

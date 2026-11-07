@@ -1,0 +1,51 @@
+# Python & Virtual Environments
+.venv/
+backend/.venv/
+venv/
+ENV/
+env/
+__pycache__/
+backend/**/__pycache__/
+frontend/**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Sensitive Environment Variables & Secrets (NEVER push to GitHub)
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
+!.env.example
+!backend/.env.example
+!frontend/.env.example
+!production.env.example
+
+# Database & SQLite files
+*.db
+*.sqlite
+*.sqlite3
+backend/*.db
+truthlens.db
+backend/truthlens.db
+
+# Frontend Dependencies & Production Builds
+node_modules/
+frontend/node_modules/
+frontend/dist/
+dist/
+.npm
+npm-debug.log*
+
+# Trained Model Binaries (optional/large files)
+backend/model/*.joblib
+!backend/model/.gitkeep
+
+# IDEs & Operating System files
+.vscode/
+!.vscode/settings.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

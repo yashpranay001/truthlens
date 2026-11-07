@@ -1,182 +1,223 @@
-# TruthLens — Full-Stack Fake News Detection System
+# TruthLens — Google AI-Powered Fact-Checking & Misinformation Detection
 
-A 5th-semester B.Tech CSE project for detecting whether a news article is likely fake or genuine using NLP and machine learning.
+TruthLens is a production-grade full-stack platform that analyzes news headlines and articles to detect misinformation, misleading rhetoric, and fabricated claims.
 
-## Tech stack
+Instead of relying on brittle offline ML models that require constant retraining on static datasets, TruthLens integrates **directly with Google**:
+- **Google Gemini Generative AI (`gemini-2.5-flash`)** for deep semantic comprehension, claim extraction, manipulation tactic detection, and logical fallacy analysis.
+- **Google Fact Check Tools API** to query accredited international fact-checkers (Reuters, Snopes, PolitiFact, AP, AFP, Boom, etc.).
+- **Live Google News Grounding** for real-time corroboration and live news citations.
+- **Zero-Downtime Fallback**: Built-in heuristic and stylistic engine that functions seamlessly even offline or without an API key.
 
-- Frontend: React + Vite + Tailwind CSS
-- Backend: FastAPI
-- ML: scikit-learn, TF-IDF, Logistic Regression
-- Database: SQLite by default (PostgreSQL-ready)
-- Authentication: JWT
-- Charts: Recharts
-- Deployment: Vercel + Render/any Docker host
+---
 
-## Quick start
+## Architecture Overview
 
-### 1. Backend
+```mermaid
+flowchart TD
+    User([User Ingests Headline or Article]) --> Frontend[React 19 + Vite + Tailwind CSS]
+    Frontend --> |REST API / JWT| Backend[FastAPI Production Service]
+    
+    Backend --> Router{Verification Router}
+    
+    Router -->|1. IFCN Fact Check Query| GFC[Google Fact Check Tools API]
+    Router -->|2. Semantic & Logic Analysis| Gemini[Google Gemini AI 2.5 Flash]
+    Router -->|3. Live Grounding & Citations| GNews[Google News RSS / Search]
+    Router -->|4. Offline Stylistic Baseline| TFIDF[TF-IDF Logistic Classifier & Heuristics]
+    
+    GFC --> Synthesizer[Evidence & Verdict Synthesis]
+    Gemini --> Synthesizer
+    GNews --> Synthesizer
+    TFIDF --> Synthesizer
+    
+    Synthesizer --> DB[(SQLite / PostgreSQL)]
+    Synthesizer --> FrontendResult[Interactive Verdict & Evidence Report]
+```
+
+---
+
+## Tech Stack
+
+- **Frontend**: React 19, Vite, Tailwind CSS, Lucide Icons, Recharts, Axios.
+- **Backend**: FastAPI, Pydantic v2, SQLAlchemy, Uvicorn / Gunicorn.
+- **Google AI & Intelligence**: Google Gemini Generative Language API, Google Fact Check Tools API, Google News Engine.
+- **Database**: SQLite with persistent volume (default) or PostgreSQL for cloud scaling.
+- **Security**: JWT authentication, bcrypt password hashing, CORS protection, non-root Docker execution.
+- **Deployment**: Render, Railway, Vercel, and Docker Compose with Nginx reverse proxy.
+
+---
+
+## Quick Start (Local Development)
+
+### Prerequisites
+- Node.js 18+ and npm
+- Python 3.11+
+- (Optional) Free Google Gemini API Key from [Google AI Studio](https://aistudio.google.com/app/apikey)
+
+### 1. Backend Setup
 
 ```bash
 cd backend
+
+# Create and activate virtual environment
 python -m venv .venv
-# Windows:
+
+# On Windows:
 .venv\Scripts\activate
-# macOS/Linux:
+# On macOS / Linux:
 source .venv/bin/activate
 
+# Install dependencies
 pip install -r requirements.txt
-python -m app.ml.train
-uvicorn app.main:app --reload
+
+# Configure environment
+cp .env.example .env
+# Edit .env and set GEMINI_API_KEY (optional but recommended)
+
+# Start API server
+uvicorn app.main:app --reload --port 8000
 ```
 
-Backend: http://127.0.0.1:8000  
-Swagger API: http://127.0.0.1:8000/docs
+- API Base: `http://127.0.0.1:8000`
+- Interactive Swagger Docs: `http://127.0.0.1:8000/docs`
+- Healthcheck: `http://127.0.0.1:8000/health`
 
-### 2. Frontend
+### 2. Frontend Setup
 
-Open another terminal:
+Open a new terminal:
 
 ```bash
 cd frontend
+
+# Install packages
 npm install
+
+# Start development server
 npm run dev
 ```
 
-Frontend: http://localhost:5173
+- Frontend App: `http://localhost:5173`
+- The development server automatically proxies `/api` calls to `http://127.0.0.1:8000`.
 
-The frontend expects the backend at `http://127.0.0.1:8000` (override with `VITE_API_URL` in `frontend/.env`). CORS allows `localhost` and `127.0.0.1` on any port.
+---
 
-## Demo account
+## Google API Configuration
 
-The first run automatically creates:
+TruthLens works out-of-the-box in local heuristic & Google News search mode. To unlock the full power of Google Gemini AI and accredited fact checking:
 
-- Email: demo@truthlens.com
-- Password: Demo@123
+1. Obtain a free API key at **[Google AI Studio](https://aistudio.google.com/app/apikey)**.
+2. In `backend/.env` (or cloud environment settings), set:
+   ```env
+   GEMINI_API_KEY=your_gemini_api_key_here
+   ```
+   *(Or set `GOOGLE_API_KEY` to share across Gemini and Google Fact Check Tools).*
 
-You can also register a new account.
+### Verification Verdicts Explained
 
-## Google verification (new)
-
-When you analyze a headline/article, the backend also searches Google and compares what it finds with your text:
-
-| Result | Meaning |
+| Verdict | Meaning |
 |---|---|
-| REPORTED ON GOOGLE | Matching articles were found on Google. This confirms the story is being reported, not that its claims are true. Links to read the articles are shown. |
-| PARTLY CONFIRMED | Only loosely matching articles. Closest links are shown. |
-| LIKELY FALSE | No sufficiently similar article was found. This strongly suggests the claim may be false or unverified, but search results are not exhaustive and this is not proof. Closest results are listed when available. |
-| COULD NOT CHECK | The search failed (network/API); nothing is claimed. |
+| **Likely Genuine** | Corroborated by accredited fact-checkers, reputable news coverage, and factual plausibility. |
+| **Likely Fake** | Debunked by accredited fact-checkers, lacks evidence, or exhibits severe misinformation patterns. |
+| **Misleading** | Contains a kernel of truth but distorts facts, exaggerates statistics, or uses clickbait framing. |
+| **Unverified** | Insufficient reporting or ambiguous claims requiring manual primary source inspection. |
 
-By default it uses **Google News search with no API key**. For real Google web results, set in `backend/.env`:
+---
 
-```
-SEARCH_PROVIDER=serper
-SERPER_API_KEY=your-key      # free tier at serper.dev
-```
+## Production Deployment
 
-or `SEARCH_PROVIDER=google_cse` with `GOOGLE_CSE_KEY` and `GOOGLE_CSE_CX`. Copy `backend/.env.example` to `backend/.env` first. Match thresholds are `MATCH_STRONG` / `MATCH_PARTIAL`.
+### Option A: 1-Click Deploy on Render
 
-Endpoint: `POST /api/analyze` with `{"title": "...", "article_text": "...", "verify_online": true}`; the response has a `verification` object.
+This repository includes a native [`render.yaml`](file:///E:/project/truthlens/render.yaml) Blueprint:
 
-The overall result follows Google's verification: a strong match is **Likely Genuine**, a partial match or no similar results is **Likely Fake**, and a failed search is **Unverified**. The separate writing-style model prediction is shown for context; it is trained on a small demo dataset and is not a fact-check.
+1. Push this repository to GitHub.
+2. Log in to [Render](https://render.com) and click **New > Blueprint**.
+3. Select your repository. Render will automatically detect and configure:
+   - **`truthlens-api`**: FastAPI Python Web Service with health check.
+   - **`truthlens-frontend`**: React static site configured with rewrite rules and API proxying.
+4. Add your `GEMINI_API_KEY` under the Environment Variables section in Render.
 
-## ML dataset
+### Option B: Railway Deploy
 
-Put a CSV at:
+This repository includes [`railway.json`](file:///E:/project/truthlens/railway.json) and [`Procfile`](file:///E:/project/truthlens/backend/Procfile):
 
-`backend/data/news.csv`
+1. Link your GitHub repository in [Railway](https://railway.app).
+2. Set `GEMINI_API_KEY` and a random 32+ character `SECRET_KEY`.
+3. Railway builds using `backend/Dockerfile` and provisions the backend automatically.
 
-The trainer accepts common formats containing:
+### Option C: Vercel (Frontend) + Render / Railway (Backend)
 
-- `title`
-- `text`
-- `label`
+1. Deploy the backend to Render or Railway.
+2. Import the `frontend` folder into [Vercel](https://vercel.com).
+3. Set the environment variable in Vercel:
+   ```env
+   VITE_API_URL=https://your-backend-api.onrender.com
+   ```
+4. Deploy! [`frontend/vercel.json`](file:///E:/project/truthlens/frontend/vercel.json) handles SPA routing rewrites automatically.
 
-Labels can be `fake/genuine`, `FAKE/REAL`, `0/1`, etc.
+### Option D: Production Docker Compose (VPS / Self-Hosted)
 
-A small built-in training dataset is included so the project works immediately. For the college submission, replace it with a larger properly licensed dataset and retrain.
-
-## Important project limitation
-
-The prediction is a machine-learning classification result, not a guarantee that a claim is factually true. The UI intentionally says "Likely Fake" or "Likely Genuine".
-
-## Production deployment overview
-
-### Backend
-Build using the included Dockerfile. Set:
-
-`SECRET_KEY=your-long-random-secret`
-
-and optionally:
-
-`DATABASE_URL=postgresql+psycopg://user:password@host/dbname`
-
-### Frontend
-Set:
-
-`VITE_API_URL=https://YOUR-BACKEND-DOMAIN`
-
-Then:
+For running on any Linux server, AWS EC2, or DigitalOcean droplet:
 
 ```bash
-npm run build
+# 1. Copy environment template
+cp production.env.example .env
+
+# 2. Generate a secure secret key and paste it into .env
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+
+# 3. Add your GEMINI_API_KEY into .env
+# 4. Build and run in detached mode
+docker compose -f docker-compose.prod.yml up --build -d
 ```
 
-Deploy the `frontend/dist` output to Vercel or another static host.
+- Open `http://localhost:8080` (or your server's public IP / domain).
+- Nginx automatically serves the production React build and routes `/api/` requests securely to FastAPI on a private Docker network.
 
-### Recommended Render + Vercel deployment
+---
 
-The included Docker Compose setup is for local development only: it runs the Vite
-development server and uses local URLs. Deploy the API and frontend as separate
-services for a public site.
+## Project Structure
 
-#### Backend on Render
+```
+truthlens/
+├── backend/
+│   ├── app/
+│   │   ├── ml/
+│   │   │   ├── predictor.py         # Offline heuristic & ML fallback
+│   │   │   └── train.py             # Optional scikit-learn trainer
+│   │   ├── routes/
+│   │   │   ├── analysis.py          # Unified fact-checking endpoint
+│   │   │   └── auth.py              # JWT authentication endpoints
+│   │   ├── services/
+│   │   │   ├── google_service.py    # Gemini AI & Fact Check Tools API
+│   │   │   └── verifier.py          # Live Google News search scraper
+│   │   ├── config.py                # Pydantic environment configuration
+│   │   ├── database.py              # Database connection & session setup
+│   │   ├── models.py                # SQLAlchemy database models
+│   │   ├── schemas.py               # Pydantic request/response schemas
+│   │   └── main.py                  # FastAPI application entrypoint
+│   ├── data/                        # Sample data
+│   ├── Dockerfile                   # Lean production Python container
+│   ├── Procfile                     # Railway / Heroku process definition
+│   └── requirements.txt             # Backend dependencies
+├── frontend/
+│   ├── src/
+│   │   ├── App.jsx                  # Main application with Google AI UI
+│   │   ├── api.js                   # Axios HTTP client with auth interceptors
+│   │   ├── index.css                # Tailwind styling & dark theme
+│   │   └── main.jsx                 # React root mount
+│   ├── Dockerfile                   # Multi-stage build (Node -> Nginx)
+│   ├── nginx.conf                   # Production Nginx reverse proxy
+│   ├── vercel.json                  # Vercel SPA deployment configuration
+│   └── package.json                 # Frontend dependencies
+├── docker-compose.yml               # Local development Docker setup
+├── docker-compose.prod.yml          # Production Docker setup with Nginx
+├── render.yaml                      # Render 1-click Blueprint deployment
+├── railway.json                     # Railway deployment configuration
+├── production.env.example           # Production environment template
+└── README.md                        # Project documentation
+```
 
-1. Push the project to GitHub and create a Render **Web Service** from the repo.
-2. Set **Root Directory** to `backend` and **Runtime** to **Docker**.
-3. If using SQLite, attach a persistent disk mounted at `/var/data`, then set:
+---
 
-   | Environment variable | Value |
-   |---|---|
-   | `SECRET_KEY` | A unique, long random secret |
-   | `CREATE_DEMO_USER` | `false` |
-   | `DATABASE_URL` | `sqlite:////var/data/truthlens.db` |
-   | `CORS_ORIGINS` | `https://YOUR-FRONTEND-DOMAIN.vercel.app` |
-   | `SEARCH_PROVIDER` | `google_news` |
+## License
 
-   Set the health check path to `/health`. Without a persistent disk, SQLite
-   data such as accounts and analysis history can be lost when the container is
-   replaced.
-4. Verify `https://YOUR-BACKEND-DOMAIN/health` and
-   `https://YOUR-BACKEND-DOMAIN/docs`.
-
-Set `CREATE_DEMO_USER=false` on public deployments to prevent creation of the
-built-in `demo@truthlens.com` / `Demo@123` account. It remains enabled by default
-for local development.
-
-#### Frontend on Vercel
-
-1. Import the same GitHub repository and set **Root Directory** to `frontend`.
-2. Set the build command to `npm run build` and output directory to `dist`.
-3. Set `VITE_API_URL` to the deployed backend URL, such as
-   `https://YOUR-BACKEND-DOMAIN`. This variable is embedded at build time, so
-   redeploy the frontend if it changes.
-4. Set the backend's `CORS_ORIGINS` to the exact Vercel site origin and redeploy
-   the backend if you changed its environment variables.
-
-For a persistent production database with multiple backend instances, use a
-managed PostgreSQL database and add a compatible PostgreSQL driver to
-`backend/requirements.txt` before setting `DATABASE_URL`. The current
-requirements install SQLite support only.
-
-## Suggested viva topics
-
-1. NLP and text 
-2. TF-IDF
-3. Logistic Regression
-4. Train/test split
-5. Precision, recall and F1-score
-6. REST API
-7. JWT authentication
-8. SQLAlchemy ORM
-9. React component architecture
-10. Client/server deployment
+This project is licensed under the MIT License.

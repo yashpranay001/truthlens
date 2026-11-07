@@ -5,8 +5,10 @@ services:
     environment:
       APP_ENV: production
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the root .env file}
-      DATABASE_URL: sqlite:////data/truthlens.db
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/truthlens.db}
       CORS_ORIGINS: ${CORS_ORIGINS-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY-}
       SEARCH_PROVIDER: ${SEARCH_PROVIDER:-google_news}
       SERPER_API_KEY: ${SERPER_API_KEY-}
       GOOGLE_CSE_KEY: ${GOOGLE_CSE_KEY-}
