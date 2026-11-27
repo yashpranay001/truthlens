@@ -6,8 +6,8 @@ from ..database import get_db
 from ..models import Analysis, User
 from ..schemas import AnalyzeRequest, AnalyzeResponse, GeminiAnalysis, FactCheckItem
 from ..auth import get_current_user
-from ..ml.predictor import predict, explanation as ml_explanation
-from ..services.verifier import verify
+from ..ml.predictor import predict, explanation as ml_explanation, extract_true_news_keywords
+from ..services.verifier import verify, prediction_for_status, align_model_prediction
 from ..services.google_service import (
     call_gemini_api,
     search_google_fact_check,
@@ -25,11 +25,12 @@ def analyze(
 ):
     wc = len((payload.article_text or payload.title).split())
 
-    # 1. Secondary/Offline stylistic model prediction (for comparison)
-    model_prediction, model_confidence = predict(payload.title, payload.article_text)
-
-    # 2. Google News & web corroboration
+    # 1. Google News & web corroboration (primary decision signal)
     verification = verify(payload.title, payload.article_text) if payload.verify_online else None
+
+    # 2. Secondary/Offline stylistic model prediction (for comparison)
+    model_prediction, model_confidence = predict(payload.title, payload.article_text)
+    model_keywords = extract_true_news_keywords(payload.title, payload.article_text)
 
     # 3. Official Google Fact Check Tools API
     fact_checks = []
@@ -57,12 +58,7 @@ def analyze(
 
     gemini_obj = GeminiAnalysis(**gemini_data)
 
-    # 5. Determine definitive unified prediction
-    # Priority:
-    # A. Direct IFCN Fact-Check debunk if available
-    # B. Google Gemini AI Analysis
-    # C. Google News Live Search corroboration
-    # D. Style Model fallback
+    # 5. Google coverage determines the online verdict; other models are fallbacks.
 
     has_debunk = any(
         any(w in fc.rating.lower() for w in ["false", "fake", "manipulated", "incorrect", "pants on fire"])
@@ -73,7 +69,18 @@ def analyze(
         for fc in fact_checks
     )
 
-    if has_debunk:
+    google_prediction = prediction_for_status(verification["status"]) if verification else None
+    model_prediction = align_model_prediction(
+        model_prediction,
+        verification["status"] if verification else None,
+    )
+    if google_prediction:
+        prediction = google_prediction
+        confidence = (
+            0.0 if google_prediction == "Unverified"
+            else max(85.0, gemini_obj.confidence or 85.0)
+        )
+    elif has_debunk:
         prediction = "Likely Fake"
         confidence = 96.0
     elif has_confirmed:
@@ -82,18 +89,15 @@ def analyze(
     elif engine_used == "google_gemini":
         prediction = gemini_obj.verdict
         confidence = gemini_obj.confidence
-    elif verification and verification["status"] == "verified":
-        prediction = "Likely Genuine"
-        confidence = 85.0
-    elif verification and verification["status"] in ("not_found", "partial"):
-        prediction = "Likely Fake"
-        confidence = 75.0
     else:
         prediction = gemini_obj.verdict or model_prediction
         confidence = gemini_obj.confidence or (model_confidence * 100)
 
     # Combined explanations
-    explanation = gemini_obj.reasons or ml_explanation(payload.title, payload.article_text)
+    model_explanation = ml_explanation(payload.title, payload.article_text)
+    explanation = list(gemini_obj.reasons or model_explanation)
+    if model_keywords:
+        explanation.insert(0, f"True-news keyword cues: {', '.join(model_keywords)}.")
 
     # Save to database
     details_json = json.dumps({
@@ -104,6 +108,7 @@ def analyze(
         "logical_fallacies": gemini_obj.logical_fallacies,
         "summary": gemini_obj.summary,
         "fact_checks_count": len(fact_checks),
+        "true_news_keywords": model_keywords,
     })
 
     item = Analysis(
@@ -121,6 +126,8 @@ def analyze(
     return {
         "prediction": prediction,
         "model_prediction": model_prediction,
+        "model_confidence": round(model_confidence * 100 if model_confidence <= 1 else model_confidence, 2),
+        "model_explanation": model_explanation,
         "confidence": round(confidence, 2),
         "word_count": wc,
         "explanation": explanation,

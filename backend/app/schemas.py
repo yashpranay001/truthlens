@@ -83,6 +83,8 @@ class GeminiAnalysis(BaseModel):
 class AnalyzeResponse(BaseModel):
     prediction: str
     model_prediction: str
+    model_confidence: float
+    model_explanation: list[str]
     confidence: float
     word_count: int
     explanation: list[str]

@@ -6,6 +6,7 @@ from .config import settings
 from .database import Base, engine
 from .routes.auth import router as auth_router
 from .routes.analysis import router as analysis_router
+from .auth import hash_password
 
 logging.basicConfig(
     level=logging.INFO,
@@ -52,27 +53,19 @@ def startup():
         except Exception:
             pass  # Already exists
 
-        # Migration: clean up legacy demo account
-        migration_id = "remove_default_demo_account"
-        if connection.scalar(
-            text("SELECT 1 FROM app_migrations WHERE migration_id = :migration_id"),
-            {"migration_id": migration_id},
-        ) is None:
+        # Ensure demo account exists for easy evaluation and local testing
+        existing_demo = connection.scalar(
+            text("SELECT id FROM users WHERE email = :email"),
+            {"email": "demo@truthlens.com"}
+        )
+        if not existing_demo:
+            demo_hash = hash_password("Demo@123")
             connection.execute(
-                text(
-                    "UPDATE analyses SET user_id = NULL "
-                    "WHERE user_id IN (SELECT id FROM users WHERE email = :email)"
-                ),
-                {"email": "demo@truthlens.com"},
+                text("INSERT INTO users (email, password_hash) VALUES (:email, :hash)"),
+                {"email": "demo@truthlens.com", "hash": demo_hash}
             )
-            connection.execute(
-                text("DELETE FROM users WHERE email = :email"),
-                {"email": "demo@truthlens.com"},
-            )
-            connection.execute(
-                text("INSERT INTO app_migrations (migration_id) VALUES (:migration_id)"),
-                {"migration_id": migration_id},
-            )
+            logger.info("Default demo account 'demo@truthlens.com' seeded successfully.")
+
     logger.info("TruthLens backend started successfully.")
 
 

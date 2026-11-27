@@ -1,10 +1,17 @@
 from pathlib import Path
 import pandas as pd
 import joblib
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+
+try:
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.model_selection import train_test_split
+    from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+except ImportError as exc:  # pragma: no cover - optional training dependency in minimal environments.
+    raise RuntimeError(
+        "The optional scikit-learn training dependency is required to train or reload the offline model. "
+        "Install it in a compatible Python environment before running the training pipeline."
+    ) from exc
 
 BASE = Path(__file__).resolve().parents[2]
 DATA = BASE / "data" / "news.csv"

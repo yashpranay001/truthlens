@@ -1,0 +1,38 @@
+{
+  "genuine_keywords": [
+    "new",
+    "laboratory",
+    "climate",
+    "study",
+    "university",
+    "published",
+    "rainfall",
+    "annual",
+    "agency",
+    "advisory",
+    "weather",
+    "material",
+    "battery",
+    "methodology",
+    "researchers"
+  ],
+  "weights": {
+    "climate": 3.0,
+    "study": 3.0,
+    "university": 3.0,
+    "published": 3.0,
+    "rainfall": 3.0,
+    "annual": 3.0,
+    "agency": 3.0,
+    "advisory": 3.0,
+    "weather": 3.0,
+    "researchers": 1.5,
+    "new": 6.0,
+    "laboratory": 4.0,
+    "material": 3.0,
+    "battery": 3.0,
+    "methodology": 3.0
+  },
+  "genuine_docs": 5,
+  "fake_docs": 5
+}

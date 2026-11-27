@@ -102,7 +102,7 @@ npm run dev
 
 ## Google API Configuration
 
-TruthLens works out-of-the-box in local heuristic & Google News search mode. To unlock the full power of Google Gemini AI and accredited fact checking:
+TruthLens searches Google News RSS by default, so headline and article checks work without a Google API key. The search compares the headline and the article's opening claim against matching coverage. A matching result means the story was reported, not that every detail is proven true; no result is not proof that a claim is false. To unlock Google Gemini AI and accredited fact checking:
 
 1. Obtain a free API key at **[Google AI Studio](https://aistudio.google.com/app/apikey)**.
 2. In `backend/.env` (or cloud environment settings), set:
@@ -116,7 +116,7 @@ TruthLens works out-of-the-box in local heuristic & Google News search mode. To 
 | Verdict | Meaning |
 |---|---|
 | **Likely Genuine** | Corroborated by accredited fact-checkers, reputable news coverage, and factual plausibility. |
-| **Likely Fake** | Debunked by accredited fact-checkers, lacks evidence, or exhibits severe misinformation patterns. |
+| **Likely Fake** | Debunked by accredited fact-checkers or no sufficiently similar Google News coverage was found. A missing search result is not proof that a claim is false. |
 | **Misleading** | Contains a kernel of truth but distorts facts, exaggerates statistics, or uses clickbait framing. |
 | **Unverified** | Insufficient reporting or ambiguous claims requiring manual primary source inspection. |
 

@@ -10,6 +10,7 @@ Uses only the Python standard library for HTTP, so no extra pip packages.
 """
 import html
 import json
+import logging
 import re
 import time
 import urllib.parse
@@ -19,6 +20,7 @@ from difflib import SequenceMatcher
 
 from ..config import settings
 
+logger = logging.getLogger("truthlens.verifier")
 USER_AGENT = "Mozilla/5.0 (compatible; TruthLensBot/1.0)"
 TIMEOUT = 10
 
@@ -59,6 +61,16 @@ def build_claim(title: str, article_text: str) -> str:
         return title[:250]
     first = re.split(r"(?<=[.!?])\s+", (article_text or "").strip())[0]
     return first[:250]
+
+
+def build_claims(title: str, article_text: str) -> list[str]:
+    """Return headline and article-opening claims to search and compare."""
+    claims = [build_claim(title, article_text)]
+    if title.strip() and article_text.strip():
+        first = re.split(r"(?<=[.!?])\s+", article_text.strip())[0][:250]
+        if len(first) >= 10 and first.casefold() != claims[0].casefold():
+            claims.append(first)
+    return claims
 
 
 def keyword_query(claim: str, limit: int = 8) -> str:
@@ -104,11 +116,13 @@ def _serper(query: str) -> list[dict]:
     headers = {"X-API-KEY": settings.serper_api_key, "Content-Type": "application/json"}
     body = json.dumps({"q": query, "gl": settings.search_gl.lower(), "hl": settings.search_hl.split("-")[0], "num": 10}).encode()
     out = []
+    successful_requests = 0
     for endpoint, key in (("news", "news"), ("search", "organic")):
         try:
             data = json.loads(_get(f"https://google.serper.dev/{endpoint}", headers, body))
         except Exception:
             continue
+        successful_requests += 1
         for r in data.get(key, []):
             link = r.get("link", "")
             out.append({
@@ -118,6 +132,8 @@ def _serper(query: str) -> list[dict]:
                 "published": r.get("date", ""),
                 "snippet": clean_html(r.get("snippet", "")),
             })
+    if not successful_requests:
+        raise RuntimeError("Google search provider could not be reached")
     return out
 
 
@@ -140,9 +156,19 @@ def _google_cse(query: str) -> list[dict]:
 def _search(query: str) -> list[dict]:
     provider = settings.search_provider.lower()
     if provider == "serper" and settings.serper_api_key:
-        return _serper(query)
+        try:
+            return _serper(query)
+        except Exception as error:
+            status = getattr(error, "code", None)
+            detail = f"HTTP {status}" if status else type(error).__name__
+            logger.warning("Serper search failed (%s); falling back to Google News RSS", detail)
     if (provider == "google_cse" or (settings.effective_cse_key and settings.effective_cse_cx)) and settings.effective_cse_key and settings.effective_cse_cx:
-        return _google_cse(query)
+        try:
+            return _google_cse(query)
+        except Exception as error:
+            status = getattr(error, "code", None)
+            detail = f"HTTP {status}" if status else type(error).__name__
+            logger.warning("Google Custom Search failed (%s); falling back to Google News RSS", detail)
     return _google_news_rss(query)
 
 
@@ -158,8 +184,46 @@ def match_score(claim: str, result: dict) -> float:
     return round(max(title_cov, full_cov * 0.9, seq), 3)
 
 
+def _distinct_sources(results: list[dict], limit: int = 6) -> list[dict]:
+    """Prefer one top-scoring article from each news publisher."""
+    selected = []
+    seen_sources = set()
+    for result in results:
+        source = re.sub(r"\s+", " ", (result.get("source") or "").strip().casefold())
+        if not source:
+            source = urllib.parse.urlparse(result.get("link", "")).hostname or ""
+            source = source.removeprefix("www.").casefold()
+        if not source or source in seen_sources:
+            continue
+        seen_sources.add(source)
+        selected.append(result)
+        if len(selected) == limit:
+            break
+    return selected
+
+
+def prediction_for_status(status: str) -> str | None:
+    """Translate Google coverage into the app's headline verdict."""
+    if status in ("verified", "partial"):
+        return "Likely Genuine"
+    if status == "not_found":
+        return "Likely Fake"
+    if status == "unavailable":
+        return "Unverified"
+    return None
+
+
+def align_model_prediction(model_prediction: str, verification_status: str | None) -> str:
+    """Align the displayed verdict with a decisive source-search result."""
+    source_prediction = prediction_for_status(verification_status) if verification_status else None
+    if source_prediction in ("Likely Genuine", "Likely Fake"):
+        return source_prediction
+    return model_prediction
+
+
 def verify(title: str, article_text: str) -> dict:
-    claim = build_claim(title, article_text)
+    claims = build_claims(title, article_text)
+    claim = claims[0]
     base = {
         "claim": claim,
         "google_url": google_search_url(claim),
@@ -171,15 +235,18 @@ def verify(title: str, article_text: str) -> dict:
         return {**base, "status": "unavailable", "verdict": "Not enough text to verify",
                 "message": "Enter a headline (or a longer article) so it can be searched."}
 
-    cache_key = claim.lower()
+    cache_key = " | ".join(candidate.casefold() for candidate in claims)
     hit = _cache.get(cache_key)
     if hit and time.time() - hit[0] < CACHE_TTL:
         return hit[1]
 
-    queries = [claim]
-    kw = keyword_query(claim)
-    if kw and kw.lower() != claim.lower():
-        queries.append(kw)
+    queries = []
+    for candidate in claims:
+        queries.append(candidate)
+        kw = keyword_query(candidate)
+        if kw and kw.casefold() != candidate.casefold():
+            queries.append(kw)
+    queries = list(dict.fromkeys(queries))
 
     results, errors = [], 0
     for q in queries:
@@ -198,15 +265,17 @@ def verify(title: str, article_text: str) -> dict:
         if key in seen or not r["title"]:
             continue
         seen.add(key)
-        scored.append({**r, "score": match_score(claim, r)})
+        scored.append({**r, "score": max(match_score(candidate, r) for candidate in claims)})
     scored.sort(key=lambda r: r["score"], reverse=True)
 
     best = scored[0]["score"] if scored else 0.0
-    strong = [r for r in scored if r["score"] >= settings.match_strong]
     partial = [r for r in scored if r["score"] >= settings.match_partial]
-    top = [{k: r[k] for k in ("title", "link", "source", "published", "score")} for r in scored[:6]]
+    top = [
+        {k: r[k] for k in ("title", "link", "source", "published", "score")}
+        for r in _distinct_sources(scored)
+    ]
 
-    if best >= 0.75 or len(strong) >= 2:
+    if best >= settings.match_strong:
         status, verdict = "verified", "Correct — found on Google"
         msg = (f"{len(partial)} matching article(s) from news sources report this story. "
                "Open the links below to read the full article.")

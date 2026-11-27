@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import {
   ShieldCheck, Search, History, LayoutDashboard, LogOut, Newspaper,
-  Sparkles, AlertTriangle, CheckCircle2, Loader2, BarChart3, ExternalLink,
-  HelpCircle, XCircle, Award, Check, Info, ShieldAlert, Cpu, Flame, Target
+  Sparkles, AlertTriangle, CheckCircle2, Loader2, BarChart3,
+  HelpCircle, XCircle
 } from "lucide-react";
 import api from "./api";
 
@@ -93,7 +93,24 @@ function Auth({ onAuth }) {
         >
           {login ? "Need an account? Register" : "Already have an account? Sign in"}
         </button>
-        <p className="mt-6 text-xs text-slate-500 text-center">
+
+        <div className="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs">
+          <span className="text-slate-500">Quick Demo:</span>
+          <button
+            type="button"
+            onClick={() => {
+              setLogin(true);
+              setEmail("demo@truthlens.com");
+              setPassword("Demo@123");
+              setError("");
+            }}
+            className="text-indigo-400 hover:text-indigo-300 font-medium underline"
+          >
+            Use Demo Login (demo@truthlens.com)
+          </button>
+        </div>
+
+        <p className="mt-4 text-xs text-slate-500 text-center">
           Analysis history and saved reports are private to your account.
         </p>
       </div>
@@ -302,7 +319,7 @@ function Analyzer() {
             {loading ? (
               <>
                 <Loader2 className="animate-spin" size={18} />
-                <span>Consulting Google AI & Sources…</span>
+                <span>Checking news sources & analyzing…</span>
               </>
             ) : (
               <>
@@ -328,311 +345,122 @@ function ResultCard({ result }) {
     );
   }
 
-  const { prediction, confidence, gemini_analysis, fact_checks, verification, engine_used } = result;
-
-  const isGenuine = prediction === "Likely Genuine";
-  const isFake = prediction === "Likely Fake";
-  const isMisleading = prediction === "Misleading";
-
-  const cardStyle = isGenuine
-    ? "border-emerald-500/30 bg-emerald-950/10"
-    : isFake
-    ? "border-red-500/30 bg-red-950/10"
-    : isMisleading
-    ? "border-amber-500/30 bg-amber-950/10"
-    : "border-slate-700 bg-slate-900/30";
-
-  const badgeColor = isGenuine
-    ? "text-emerald-300 bg-emerald-500/15"
-    : isFake
-    ? "text-red-300 bg-red-500/15"
-    : isMisleading
-    ? "text-amber-300 bg-amber-500/15"
-    : "text-slate-300 bg-slate-800";
-
-  const IconVerdict = isGenuine
-    ? CheckCircle2
-    : isFake
-    ? XCircle
-    : isMisleading
-    ? AlertTriangle
-    : HelpCircle;
-
   return (
-    <div className="max-w-4xl mx-auto mt-8 space-y-6 animate-fade-in">
-      {/* 1. Official IFCN Fact-Checks (if found) */}
-      {fact_checks && fact_checks.length > 0 && (
-        <div className="rounded-3xl p-6 border border-indigo-400/30 bg-indigo-950/20">
-          <div className="flex items-center gap-3 mb-4">
-            <Award className="text-indigo-300" size={24} />
-            <div>
-              <h3 className="font-bold text-lg text-indigo-100">
-                Official Google Fact-Check Database Match
-              </h3>
-              <p className="text-xs text-indigo-300">
-                Verified through Google Fact Check Tools API (IFCN Accredited)
-              </p>
-            </div>
-          </div>
-          <div className="space-y-3">
-            {fact_checks.map((fc, i) => (
-              <a
-                key={i}
-                href={fc.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block p-4 rounded-2xl bg-slate-950/50 border border-slate-800 hover:border-indigo-400/40 transition"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-200">{fc.publisher}</span>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-red-500/20 text-red-300">
-                    Rating: {fc.rating}
-                  </span>
-                </div>
-                <p className="text-sm text-slate-300 mt-2 font-medium">{fc.claim}</p>
-                {fc.review_title && (
-                  <p className="text-xs text-slate-400 mt-1 italic">Review: "{fc.review_title}"</p>
-                )}
-                <div className="mt-2 flex items-center gap-1.5 text-xs text-indigo-300">
-                  <ExternalLink size={12} /> Read accredited investigation
-                </div>
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 2. Main Verdict Card */}
-      <div className={`rounded-3xl p-7 border ${cardStyle}`}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6 border-b border-slate-800/60">
-          <div className="flex items-start sm:items-center gap-5">
-            <div className={`p-4 rounded-2xl ${badgeColor}`}>
-              <IconVerdict size={40} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs uppercase tracking-widest text-slate-400 font-semibold">
-                  TruthLens Unified Assessment
-                </span>
-                <span className="px-2 py-0.5 rounded-md text-[10px] uppercase font-bold bg-slate-800 text-slate-300">
-                  {engine_used === "google_gemini" ? "Google Gemini AI" : "Heuristic + News Search"}
-                </span>
-              </div>
-              <h2 className="text-3xl font-black">{prediction}</h2>
-              {gemini_analysis?.summary && (
-                <p className="text-slate-300 mt-2 text-sm leading-relaxed max-w-xl">
-                  {gemini_analysis.summary}
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="flex md:flex-col gap-4 md:text-right shrink-0">
-            <div>
-              <p className="text-xs text-slate-400">AI CONFIDENCE</p>
-              <p className="text-2xl font-black text-indigo-300">{confidence}%</p>
-            </div>
-            {gemini_analysis?.credibility_score !== undefined && (
-              <div>
-                <p className="text-xs text-slate-400">CREDIBILITY</p>
-                <p className="text-xl font-bold text-slate-200">
-                  {gemini_analysis.credibility_score}/100
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Extracted Key Claims */}
-        {gemini_analysis?.key_claims && gemini_analysis.key_claims.length > 0 && (
-          <div className="mt-6">
-            <h4 className="text-sm font-semibold text-slate-200 mb-3 flex items-center gap-2">
-              <Target size={16} className="text-indigo-400" /> Extracted Specific Claims
-            </h4>
-            <div className="space-y-2">
-              {gemini_analysis.key_claims.map((kc, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/40 border border-slate-800/80 text-sm"
-                >
-                  <span className="text-slate-300">{kc.claim}</span>
-                  <span
-                    className={`px-2.5 py-1 rounded-lg text-xs font-medium uppercase shrink-0 ${
-                      kc.status === "Supported"
-                        ? "bg-emerald-500/20 text-emerald-300"
-                        : kc.status === "Debunked"
-                        ? "bg-red-500/20 text-red-300"
-                        : kc.status === "Plausible"
-                        ? "bg-indigo-500/20 text-indigo-300"
-                        : "bg-amber-500/20 text-amber-300"
-                    }`}
-                  >
-                    {kc.status}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Manipulation Tactics & Logical Fallacies */}
-        {((gemini_analysis?.manipulation_tactics && gemini_analysis.manipulation_tactics.length > 0) ||
-          (gemini_analysis?.logical_fallacies && gemini_analysis.logical_fallacies.length > 0)) && (
-          <div className="mt-6 pt-5 border-t border-slate-800/60">
-            <h4 className="text-sm font-semibold text-slate-200 mb-2 flex items-center gap-2">
-              <ShieldAlert size={16} className="text-amber-400" /> Detected Misinformation Indicators
-            </h4>
-            <div className="flex flex-wrap gap-2">
-              {gemini_analysis?.manipulation_tactics?.map((tactic, i) => (
-                <span
-                  key={`t-${i}`}
-                  className="px-3 py-1 rounded-full text-xs bg-red-500/10 border border-red-500/30 text-red-300 font-medium"
-                >
-                  ⚠ {tactic}
-                </span>
-              ))}
-              {gemini_analysis?.logical_fallacies?.map((fallacy, i) => (
-                <span
-                  key={`f-${i}`}
-                  className="px-3 py-1 rounded-full text-xs bg-amber-500/10 border border-amber-500/30 text-amber-300 font-medium"
-                >
-                  ⚡ Fallacy: {fallacy}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Reasons & Evidence */}
-        <div className="mt-6 pt-5 border-t border-slate-800/60">
-          <h4 className="text-sm font-semibold text-slate-200 mb-3">AI Verification Reasoning</h4>
-          <div className="space-y-2">
-            {(result.explanation || []).map((x, i) => (
-              <div key={i} className="text-sm text-slate-300 bg-slate-950/40 rounded-xl p-3 border border-slate-800/60">
-                {x}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Advice */}
-        {gemini_analysis?.advice && (
-          <div className="mt-5 p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-200 flex items-start gap-2.5">
-            <Info size={16} className="shrink-0 mt-0.5 text-indigo-300" />
-            <div>
-              <strong className="font-semibold">Verification Tip: </strong>
-              {gemini_analysis.advice}
-            </div>
-          </div>
-        )}
-
-        {/* Secondary ML Style Model Info */}
-        <div className="mt-6 pt-4 border-t border-slate-800/60 flex flex-col sm:flex-row items-start sm:items-center justify-between text-xs text-slate-500 gap-2">
-          <span>
-            Secondary Style Classifier: {result.model_prediction} (trained TF-IDF language pattern comparison)
-          </span>
-          <span>Engine: {gemini_analysis?.model_used || engine_used}</span>
-        </div>
-      </div>
-
-      {/* 3. Live Google News Corroboration */}
-      {verification && <VerificationCard v={verification} />}
+    <div className="max-w-4xl mx-auto mt-8 animate-fade-in">
+      {result.verification && <SourceAssessmentCard verification={result.verification} />}
+      <ModelAssessmentCard
+        prediction={result.model_prediction}
+        confidence={result.model_confidence}
+        wordCount={result.word_count}
+        notes={result.model_explanation}
+      />
     </div>
   );
 }
 
-const VSTYLE = {
-  verified: {
-    box: "border-emerald-400/30 bg-emerald-500/5",
-    text: "text-emerald-300",
-    icon: CheckCircle2,
-    title: "REPORTED IN GOOGLE NEWS",
-  },
-  partial: {
-    box: "border-amber-400/30 bg-amber-500/5",
-    text: "text-amber-300",
-    icon: HelpCircle,
-    title: "PARTIALLY MATCHED ON GOOGLE NEWS",
-  },
-  not_found: {
-    box: "border-red-400/30 bg-red-500/5",
-    text: "text-red-300",
-    icon: XCircle,
-    title: "NO MATCHING REPORTING FOUND ON GOOGLE",
-  },
-  unavailable: {
-    box: "border-slate-600/40 bg-slate-800/30",
-    text: "text-slate-300",
-    icon: HelpCircle,
-    title: "COULD NOT SEARCH GOOGLE NEWS",
-  },
-};
-
-function VerificationCard({ v }) {
-  const st = VSTYLE[v.status] || VSTYLE.unavailable;
-  const Icon = st.icon;
-  const heading =
-    v.status === "verified"
-      ? "Corroborating News Articles"
-      : v.status === "not_found"
-      ? "Closest Related Results on Google"
-      : "Closest News Articles Found";
+function SourceAssessmentCard({ verification }) {
+  const isMatch = ["verified", "partial"].includes(verification.status);
+  const isChecked = verification.status !== "unavailable";
+  const verdict = !isChecked
+    ? "UNVERIFIED — Source search unavailable"
+    : isMatch
+    ? "TRUE — Similar coverage found"
+    : "FALSE — No similar coverage found";
+  const accent = !isChecked
+    ? "border-slate-600/40 bg-slate-800/30 text-slate-300"
+    : isMatch
+    ? "border-emerald-500/30 bg-emerald-950/10 text-emerald-300"
+    : "border-red-500/30 bg-red-950/10 text-red-300";
+  const Icon = !isChecked ? HelpCircle : isMatch ? CheckCircle2 : XCircle;
 
   return (
-    <div className={`rounded-3xl p-7 border ${st.box}`}>
-      <div className="flex items-start gap-5">
-        <div className="p-4 rounded-2xl bg-slate-950/40">
-          <Icon className={st.text} size={34} />
+    <section className={`mb-6 rounded-3xl border p-7 ${accent}`}>
+      <div className="flex items-start gap-4">
+        <div className="rounded-2xl bg-slate-950/40 p-4">
+          <Icon size={34} />
         </div>
-        <div className="flex-1">
-          <p className="text-xs uppercase tracking-widest text-slate-500">Live Google News Search</p>
-          <h2 className={`text-2xl font-black ${st.text}`}>{st.title}</h2>
-          <p className="text-slate-300 mt-2 text-sm">{v.message}</p>
-          {v.status !== "unavailable" && (
-            <p className="text-xs text-slate-400 mt-2">
-              Semantic match confidence: <strong className="text-slate-200">{v.best_score}%</strong>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs uppercase tracking-widest text-slate-400">Source check</p>
+          <h2 className="mt-1 text-2xl font-black">{verdict}</h2>
+          <p className="mt-2 text-sm text-slate-300">{verification.message}</p>
+          {isChecked && (
+            <p className="mt-2 text-xs text-slate-400">
+              Best article match: <strong className="text-slate-200">{verification.best_score}%</strong>
             </p>
           )}
-          <p className="text-xs text-slate-500 mt-1 break-words">Query: “{v.claim}”</p>
         </div>
       </div>
 
-      {v.sources && v.sources.length > 0 && (
-        <div className="mt-6">
-          <p className="text-sm font-semibold mb-3">{heading}</p>
-          <div className="space-y-2">
-            {v.sources.map((s, i) => (
-              <a
-                key={i}
-                href={s.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-start gap-3 rounded-xl bg-slate-950/40 hover:bg-slate-950/70 border border-slate-800 p-4 transition"
-              >
-                <ExternalLink size={16} className="mt-1 shrink-0 text-indigo-300" />
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-slate-100 text-sm">{s.title}</p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    {s.source}
-                    {s.published ? ` · ${s.published}` : ""} · match {Math.round(s.score * 100)}%
-                  </p>
-                </div>
-              </a>
-            ))}
-          </div>
+      {verification.sources?.length > 0 && (
+        <div className="mt-6 space-y-2">
+          <h3 className="text-sm font-semibold text-slate-200">Other news sources</h3>
+          {verification.sources.map((source, index) => (
+            <a
+              key={`${source.link}-${index}`}
+              href={source.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-start justify-between gap-4 rounded-xl border border-slate-800 bg-slate-950/40 p-4 transition hover:bg-slate-950/70"
+            >
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-slate-100">{source.title}</span>
+                <span className="mt-1 block text-xs text-slate-400">
+                  {source.source}{source.published ? ` · ${source.published}` : ""}
+                </span>
+              </span>
+              <span className="shrink-0 text-xs text-slate-400">{Math.round(source.score * 100)}% match</span>
+            </a>
+          ))}
         </div>
       )}
+    </section>
+  );
+}
 
-      <div className="mt-5 pt-4 border-t border-slate-800/60 flex items-center justify-between">
-        <a
-          href={v.google_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 text-sm text-indigo-300 hover:text-indigo-200"
-        >
-          <Search size={14} /> Search this directly on Google
-        </a>
+function ModelAssessmentCard({ prediction, confidence, wordCount, notes = [] }) {
+  const isGenuine = prediction === "Likely Genuine";
+  const Icon = isGenuine ? CheckCircle2 : XCircle;
+  const accent = isGenuine
+    ? "border-emerald-500/30 bg-emerald-950/10 text-emerald-300"
+    : "border-red-500/30 bg-red-950/10 text-red-300";
+
+  return (
+    <section className={`rounded-3xl p-7 border ${accent}`}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <div className="flex items-center gap-5">
+          <div className="p-5 rounded-2xl bg-slate-950/40">
+            <Icon size={40} />
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-widest text-slate-400">
+              Writing-Style Classifier (ML)
+            </p>
+            <h2 className="text-3xl font-black mt-1">{prediction}</h2>
+            <p className="text-slate-300 mt-1">
+              Model confidence: <strong className="text-white">{confidence}%</strong>
+            </p>
+          </div>
+        </div>
+        <div className="sm:text-right">
+          <p className="text-xs uppercase tracking-widest text-slate-500">Text length</p>
+          <p className="text-2xl font-bold text-slate-100">{wordCount} words</p>
+        </div>
       </div>
-    </div>
+
+      <div className="mt-7">
+        <h3 className="font-semibold text-slate-100 mb-3">Analysis notes</h3>
+        <div className="space-y-2">
+          {notes.map((note, index) => (
+            <p key={index} className="rounded-xl bg-slate-950/40 p-3 text-sm text-slate-300">
+              {note}
+            </p>
+          ))}
+          <p className="rounded-xl bg-slate-950/40 p-3 text-sm text-slate-300">
+            A machine-learning prediction is not independent fact verification.
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }
 
