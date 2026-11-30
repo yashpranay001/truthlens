@@ -1,5 +1,8 @@
+import hashlib
 import json
+import re
 from fastapi import APIRouter, Depends
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy.orm import Session
 from ..config import settings
 from ..database import get_db
@@ -17,12 +20,75 @@ from ..services.google_service import (
 router = APIRouter(prefix="/api", tags=["News Analysis"])
 
 
+def _request_hash(title: str, article_text: str) -> str:
+    normalized = [
+        re.sub(r"\s+", " ", value or "").strip().casefold()
+        for value in (title, article_text)
+    ]
+    return hashlib.sha256(json.dumps(normalized, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _saved_result(item: Analysis) -> dict:
+    if item.result_json:
+        result = json.loads(item.result_json)
+    else:
+        result = {
+            "prediction": item.prediction,
+            "model_prediction": item.prediction,
+            "model_confidence": round(item.confidence, 2),
+            "model_explanation": [],
+            "confidence": round(item.confidence, 2),
+            "word_count": item.word_count,
+            "explanation": [
+                "Showing the saved verdict. The detailed report was not stored for this earlier check."
+            ],
+            "verification": None,
+            "gemini_analysis": None,
+            "fact_checks": [],
+            "engine_used": "saved_analysis",
+        }
+    result["cached"] = True
+    return result
+
+
+def _find_saved_analysis(db: Session, user_id: int, request_hash: str) -> Analysis | None:
+    item = (
+        db.query(Analysis)
+        .filter(Analysis.user_id == user_id, Analysis.request_hash == request_hash)
+        .order_by(Analysis.id.desc())
+        .first()
+    )
+    if item:
+        return item
+
+    # Older saved checks predate request hashes and full response caching.
+    legacy_items = (
+        db.query(Analysis)
+        .filter(Analysis.user_id == user_id, Analysis.request_hash.is_(None))
+        .all()
+    )
+    match = None
+    for legacy_item in legacy_items:
+        legacy_hash = _request_hash(legacy_item.title or "", legacy_item.article_text or "")
+        legacy_item.request_hash = legacy_hash
+        if legacy_hash == request_hash and match is None:
+            match = legacy_item
+    if legacy_items:
+        db.commit()
+    return match
+
+
 @router.post("/analyze", response_model=AnalyzeResponse)
 def analyze(
     payload: AnalyzeRequest,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user)
 ):
+    request_hash = _request_hash(payload.title, payload.article_text)
+    saved_item = _find_saved_analysis(db, user.id, request_hash)
+    if saved_item:
+        return _saved_result(saved_item)
+
     wc = len((payload.article_text or payload.title).split())
 
     # 1. Google News & web corroboration (primary decision signal)
@@ -111,19 +177,7 @@ def analyze(
         "true_news_keywords": model_keywords,
     })
 
-    item = Analysis(
-        user_id=user.id,
-        title=payload.title,
-        article_text=payload.article_text,
-        prediction=prediction,
-        confidence=confidence,
-        word_count=wc,
-        details=details_json
-    )
-    db.add(item)
-    db.commit()
-
-    return {
+    result = {
         "prediction": prediction,
         "model_prediction": model_prediction,
         "model_confidence": round(model_confidence * 100 if model_confidence <= 1 else model_confidence, 2),
@@ -135,7 +189,24 @@ def analyze(
         "gemini_analysis": gemini_obj,
         "fact_checks": fact_checks,
         "engine_used": engine_used,
+        "cached": False,
     }
+
+    item = Analysis(
+        user_id=user.id,
+        title=payload.title,
+        article_text=payload.article_text,
+        prediction=prediction,
+        confidence=confidence,
+        word_count=wc,
+        details=details_json,
+        request_hash=request_hash,
+        result_json=json.dumps(jsonable_encoder(result)),
+    )
+    db.add(item)
+    db.commit()
+
+    return result
 
 
 @router.get("/history")

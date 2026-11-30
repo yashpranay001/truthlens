@@ -41,6 +41,7 @@ flowchart TD
 - **Backend**: FastAPI, Pydantic v2, SQLAlchemy, Uvicorn / Gunicorn.
 - **Google AI & Intelligence**: Google Gemini Generative Language API, Google Fact Check Tools API, Google News Engine.
 - **Database**: SQLite with persistent volume (default) or PostgreSQL for cloud scaling.
+- **Saved checks**: Analysis reports are stored per account; repeat submissions reuse the saved report instead of searching again.
 - **Security**: JWT authentication, bcrypt password hashing, CORS protection, non-root Docker execution.
 - **Deployment**: Render, Railway, Vercel, and Docker Compose with Nginx reverse proxy.
 

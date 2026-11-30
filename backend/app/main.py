@@ -1,7 +1,7 @@
 import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from .config import settings
 from .database import Base, engine
 from .routes.auth import router as auth_router
@@ -46,12 +46,23 @@ def startup():
             "(migration_id VARCHAR(100) PRIMARY KEY)"
         ))
 
-        # Migration: add details column if not present
-        try:
-            connection.execute(text("ALTER TABLE analyses ADD COLUMN details TEXT"))
-            logger.info("Added 'details' column to analyses table.")
-        except Exception:
-            pass  # Already exists
+        columns = {
+            column["name"] for column in inspect(connection).get_columns("analyses")
+        }
+        for column_name, column_type in (
+            ("details", "TEXT"),
+            ("request_hash", "VARCHAR(64)"),
+            ("result_json", "TEXT"),
+        ):
+            if column_name not in columns:
+                connection.execute(text(
+                    f"ALTER TABLE analyses ADD COLUMN {column_name} {column_type}"
+                ))
+                logger.info("Added '%s' column to analyses table.", column_name)
+        connection.execute(text(
+            "CREATE INDEX IF NOT EXISTS ix_analyses_user_request_hash "
+            "ON analyses (user_id, request_hash)"
+        ))
 
         # Ensure demo account exists for easy evaluation and local testing
         existing_demo = connection.scalar(

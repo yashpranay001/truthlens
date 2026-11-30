@@ -92,3 +92,4 @@ class AnalyzeResponse(BaseModel):
     gemini_analysis: GeminiAnalysis | None = None
     fact_checks: list[FactCheckItem] = []
     engine_used: str = "google_gemini"
+    cached: bool = False

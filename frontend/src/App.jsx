@@ -347,6 +347,11 @@ function ResultCard({ result }) {
 
   return (
     <div className="max-w-4xl mx-auto mt-8 animate-fade-in">
+      {result.cached && (
+        <p className="mb-4 rounded-xl border border-indigo-400/20 bg-indigo-500/10 p-3 text-sm text-indigo-200">
+          Already checked: showing your saved result. No new news search was performed.
+        </p>
+      )}
       {result.verification && <SourceAssessmentCard verification={result.verification} />}
       <ModelAssessmentCard
         prediction={result.model_prediction}
